@@ -1,150 +1,77 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Ruang SDM</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal Layanan Kepegawaian</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
-
-<style>
-
-:root{
-    --bg:#0f172a;
-    --bg2:#1e293b;
-    --text:#ffffff;
-    --accent:#38bdf8;
-}
-
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
-}
-
-body{
-    font-family:'Poppins',sans-serif;
-    min-height:100vh;
-    background:linear-gradient(135deg,var(--bg),var(--bg2));
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    overflow:hidden;
-    position:relative;
-}
-
-/* Background Glow */
-.glow{
-    position:absolute;
-    border-radius:50%;
-    filter:blur(80px);
-    opacity:.25;
-}
-
-.glow1{
-    width:220px;
-    height:220px;
-    background:#38bdf8;
-    top:-60px;
-    left:-60px;
-}
-
-.glow2{
-    width:260px;
-    height:260px;
-    background:#6366f1;
-    bottom:-80px;
-    right:-80px;
-}
-
-/* Content */
-.container{
-    text-align:center;
-    padding:24px;
-    width:100%;
-    max-width:500px;
-    z-index:10;
-}
-
-.logo{
-    width:72px;
-    height:72px;
-    margin:0 auto 24px;
-    border-radius:20px;
-    background:rgba(255,255,255,.08);
-    backdrop-filter:blur(10px);
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    font-size:32px;
-    animation:float 4s ease-in-out infinite;
-}
-
-h1{
-    color:var(--text);
-    font-size:2.8rem;
-    font-weight:700;
-    margin-bottom:10px;
-    letter-spacing:1px;
-}
-
-.coming{
-    color:rgba(255,255,255,.8);
-    font-size:.95rem;
-    letter-spacing:6px;
-    text-transform:uppercase;
-    font-weight:300;
-}
-
-/* Mobile */
-@media(max-width:600px){
-
-    h1{
-        font-size:2.2rem;
-    }
-
-    .coming{
-        font-size:.85rem;
-        letter-spacing:4px;
-    }
-
-    .logo{
-        width:64px;
-        height:64px;
-        font-size:28px;
-    }
-}
-
-@keyframes float{
-    0%,100%{
-        transform:translateY(0);
-    }
-    50%{
-        transform:translateY(-10px);
-    }
-}
-
-</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@500;600&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
 </head>
-
 <body>
-
-<div class="glow glow1"></div>
-<div class="glow glow2"></div>
-
-<div class="container">
-
-    <div class="logo">🎓</div>
-
-    <h1>Ruang SDM</h1>
-
-    <div class="coming">
-        Coming Soon
-    </div>
-
+<header class="top"><div class="in">
+  <h1 id="siteTitle">Layanan Kepegawaian</h1>
+  <p id="siteSub"></p>
+</div></header>
+<div class="layout">
+  <nav class="side" aria-label="Daftar layanan">
+    <input id="q" type="search" placeholder="Cari layanan…" aria-label="Cari layanan">
+    <ul id="nav"></ul>
+  </nav>
+  <main id="main" aria-live="polite"><p class="empty">Memuat data…</p></main>
 </div>
+<footer><span id="contact"></span> <a href="admin.html">Masuk admin</a></footer>
 
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D = null;
+
+async function load() {
+  try {
+    const r = await fetch('data.json?v=' + Date.now());
+    D = await r.json();
+  } catch (e) {
+    $('#main').innerHTML = '<p class="empty">Data tidak dapat dimuat. Jika membuka file langsung dari komputer, jalankan lewat server lokal atau GitHub Pages.</p>';
+    return;
+  }
+  $('#siteTitle').textContent = D.site?.title || 'Layanan Kepegawaian';
+  $('#siteSub').textContent = D.site?.subtitle || '';
+  document.title = D.site?.title || document.title;
+  $('#contact').textContent = D.site?.contact ? D.site.contact + ' · ' : '';
+  render();
+}
+
+function render() {
+  const q = $('#q').value.toLowerCase().trim();
+  const list = D.services.filter(s => !q || (s.title + ' ' + s.summary).toLowerCase().includes(q));
+  const cur = location.hash.slice(1) || D.services[0]?.id;
+  $('#nav').innerHTML = list.length
+    ? list.map(s => `<li><a href="#${esc(s.id)}" class="${s.id === cur ? 'on' : ''}">${esc(s.title)}</a></li>`).join('')
+    : '<li class="empty" style="padding:8px 12px">Tidak ada hasil.</li>';
+
+  const s = D.services.find(x => x.id === cur);
+  if (!s) { $('#main').innerHTML = '<p class="empty">Belum ada layanan yang dipublikasikan.</p>'; return; }
+
+  $('#main').innerHTML = `<article>
+    <h2>${esc(s.title)}</h2>
+    ${s.summary ? `<p class="lead">${esc(s.summary)}</p>` : ''}
+    ${s.requirements?.length ? `<section><h3>Syarat</h3><ul class="check">${s.requirements.map(r => `<li>${esc(r)}</li>`).join('')}</ul></section>` : ''}
+    ${s.steps?.length ? `<section><h3>Alur pengajuan</h3><ol class="steps">${s.steps.map(t => `<li><b>${esc(t.title)}</b><span>${esc(t.desc)}</span></li>`).join('')}</ol></section>` : ''}
+    ${s.notes ? `<section><h3>Catatan</h3><div class="note">${esc(s.notes)}</div></section>` : ''}
+    <section><div class="cta">
+      <div><strong>Siap mengajukan?</strong><br><span class="empty">Lengkapi berkas, lalu isi formulir.</span></div>
+      ${/^https?:\/\//.test(s.formUrl || '')
+        ? `<a class="btn primary" href="${esc(s.formUrl)}" target="_blank" rel="noopener">Isi formulir pengajuan</a>`
+        : '<span class="empty">Formulir belum tersedia.</span>'}
+    </div></section>
+  </article>`;
+}
+
+$('#q').addEventListener('input', render);
+window.addEventListener('hashchange', () => { render(); window.scrollTo({top: 0}); });
+load();
+</script>
 </body>
 </html>

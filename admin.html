@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · Portal Kepegawaian</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@500;600&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <h1>Admin konten</h1>
+  <p>Tambah, ubah, atau hapus halaman informasi layanan. <a href="index.html">Lihat situs</a></p>
+</div></header>
+
+<div class="bar"><div class="in">
+  <button class="btn primary" id="saveGH" disabled>Simpan ke GitHub</button>
+  <button class="btn" id="dl" disabled>Unduh data.json</button>
+  <span id="status" role="status" aria-live="polite"></span>
+</div></div>
+
+<div class="layout" style="grid-template-columns:1fr">
+  <details class="panel" id="conn" open>
+    <summary>Sambungkan ke repositori GitHub</summary>
+    <div class="grid2" style="margin-top:16px">
+      <label class="field"><span>Pemilik (username/organisasi)</span><input id="owner"></label>
+      <label class="field"><span>Nama repositori</span><input id="repo"></label>
+      <label class="field"><span>Branch</span><input id="branch"></label>
+      <label class="field"><span>Lokasi file data</span><input id="path"></label>
+    </div>
+    <label class="field"><span>Personal access token <small>(fine-grained, izin Contents: Read and write, hanya untuk repo ini; disimpan sementara di tab ini)</small></span>
+      <input id="token" type="password" autocomplete="off"></label>
+    <div class="row">
+      <button class="btn primary" id="loadGH">Muat dari GitHub</button>
+      <button class="btn" id="loadSite">Muat data.json situs (mode lokal)</button>
+      <label class="btn" style="margin:0">Impor file JSON<input id="imp" type="file" accept=".json" hidden></label>
+    </div>
+  </details>
+
+  <div id="app" hidden>
+    <div class="layout" style="padding:0;grid-template-columns:260px 1fr">
+      <aside>
+        <details class="panel" style="padding:14px;margin-bottom:16px">
+          <summary>Pengaturan situs</summary>
+          <label class="field" style="margin-top:12px"><span>Judul situs</span><input data-site="title"></label>
+          <label class="field"><span>Deskripsi singkat</span><textarea data-site="subtitle" style="min-height:70px"></textarea></label>
+          <label class="field"><span>Kontak (footer)</span><input data-site="contact"></label>
+        </details>
+        <ul class="list" id="list"></ul>
+        <div class="row">
+          <button class="btn sm" id="add">Tambah layanan</button>
+        </div>
+      </aside>
+      <section class="panel" id="editor"></section>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const u8enc = s => btoa(unescape(encodeURIComponent(s)));
+const u8dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), c => c.charCodeAt(0)));
+let D = null, sha = null, cur = 0, dirty = false;
+
+/* --- konfigurasi: tebak owner/repo dari URL github.io --- */
+const parts = location.pathname.split('/').filter(Boolean);
+const guess = {
+  owner: location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '',
+  repo: parts[0] && !parts[0].endsWith('.html') ? parts[0] : '',
+  branch: 'main', path: 'data.json'
+};
+let saved = {}; try { saved = JSON.parse(localStorage.getItem('cfg') || '{}'); } catch (e) {}
+['owner', 'repo', 'branch', 'path'].forEach(k => $('#' + k).value = saved[k] || guess[k]);
+$('#token').value = sessionStorage.getItem('tok') || '';
+
+function status(msg, err) { const s = $('#status'); s.textContent = msg; s.className = err ? 'err' : ''; }
+function mark() { dirty = true; status('Ada perubahan yang belum disimpan.'); }
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* --- GitHub API --- */
+function api(method, body) {
+  const g = id => encodeURIComponent($('#' + id).value.trim());
+  const url = `https://api.github.com/repos/${g('owner')}/${g('repo')}/contents/${$('#path').value.trim()}` + (method === 'GET' ? `?ref=${g('branch')}` : '');
+  return fetch(url, { method, headers: { Authorization: 'Bearer ' + $('#token').value.trim(), Accept: 'application/vnd.github+json' }, body: body && JSON.stringify(body) });
+}
+function keepCfg() {
+  localStorage.setItem('cfg', JSON.stringify(Object.fromEntries(['owner', 'repo', 'branch', 'path'].map(k => [k, $('#' + k).value.trim()]))));
+  sessionStorage.setItem('tok', $('#token').value.trim());
+}
+
+$('#loadGH').onclick = async () => {
+  keepCfg(); status('Memuat dari GitHub…');
+  try {
+    const r = await api('GET');
+    if (!r.ok) return status(`Gagal memuat (${r.status}). Periksa token, nama repo, branch, dan lokasi file.`, true);
+    const j = await r.json(); sha = j.sha; start(JSON.parse(u8dec(j.content)));
+    status('Data dimuat dari GitHub.');
+  } catch (e) { status('Tidak dapat terhubung ke GitHub.', true); }
+};
+$('#loadSite').onclick = async () => {
+  try { start(await (await fetch('data.json?v=' + Date.now())).json()); status('Mode lokal: unduh data.json lalu unggah manual ke repo.'); }
+  catch (e) { status('data.json tidak ditemukan.', true); }
+};
+$('#imp').onchange = async e => {
+  try { start(JSON.parse(await e.target.files[0].text())); status('File diimpor.'); }
+  catch (err) { status('File JSON tidak valid.', true); }
+};
+$('#saveGH').onclick = async () => {
+  if (!sha) return status('Muat data dari GitHub dulu agar bisa menyimpan.', true);
+  status('Menyimpan…');
+  const r = await api('PUT', { message: 'Update konten via halaman admin', content: u8enc(JSON.stringify(D, null, 2) + '\n'), sha, branch: $('#branch').value.trim() });
+  if (r.ok) { sha = (await r.json()).content.sha; dirty = false; status('Tersimpan. Situs akan diperbarui dalam 1–2 menit.'); }
+  else status(r.status === 409 ? 'Konflik: file berubah di GitHub. Muat ulang dulu.' : `Gagal menyimpan (${r.status}). Pastikan token punya izin Contents: write.`, true);
+};
+$('#dl').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' }));
+  a.download = 'data.json'; a.click();
+};
+
+/* --- editor --- */
+function start(data) {
+  D = data; D.site ||= {}; D.services ||= []; cur = 0; dirty = false;
+  $('#app').hidden = false; $('#dl').disabled = false; $('#saveGH').disabled = !sha;
+  $('#conn').open = false;
+  document.querySelectorAll('[data-site]').forEach(i => i.value = D.site[i.dataset.site] || '');
+  renderList(); renderEditor();
+}
+function renderList() {
+  $('#list').innerHTML = D.services.map((s, i) => `<li><button class="${i === cur ? 'on' : ''}" data-i="${i}">${esc(s.title || '(tanpa judul)')}</button></li>`).join('');
+}
+function renderEditor() {
+  const s = D.services[cur];
+  if (!s) { $('#editor').innerHTML = '<p class="empty">Belum ada layanan. Klik “Tambah layanan”.</p>'; return; }
+  $('#editor').innerHTML = `
+    <label class="field"><span>Judul layanan</span><input data-f="title" value="${esc(s.title)}"></label>
+    <label class="field"><span>Ringkasan</span><textarea data-f="summary" style="min-height:70px">${esc(s.summary)}</textarea></label>
+    <label class="field"><span>Syarat <small>(satu syarat per baris)</small></span><textarea data-f="requirements">${esc((s.requirements || []).join('\n'))}</textarea></label>
+    <div class="field"><span>Alur pengajuan</span>
+      ${(s.steps || []).map((t, i) => `<div class="steprow">
+        <input data-s="${i}" data-k="title" placeholder="Judul langkah" value="${esc(t.title)}" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:6px">
+        <textarea data-s="${i}" data-k="desc" placeholder="Penjelasan" style="width:100%;min-height:60px;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit">${esc(t.desc)}</textarea>
+        <div class="acts"><button class="btn sm" data-a="up" data-i="${i}">Naik</button><button class="btn sm" data-a="down" data-i="${i}">Turun</button><button class="btn sm danger" data-a="rmstep" data-i="${i}">Hapus langkah</button></div>
+      </div>`).join('')}
+      <button class="btn sm" data-a="addstep">Tambah langkah</button>
+    </div>
+    <label class="field"><span>Tautan Google Form <small>(https://forms.gle/… atau https://docs.google.com/forms/…)</small></span><input data-f="formUrl" type="url" value="${esc(s.formUrl)}"></label>
+    <label class="field"><span>Catatan</span><textarea data-f="notes" style="min-height:70px">${esc(s.notes)}</textarea></label>
+    <div class="row" style="border-top:1px solid var(--line);padding-top:16px">
+      <button class="btn sm" data-a="svup">Geser layanan ke atas</button>
+      <button class="btn sm" data-a="svdown">Geser layanan ke bawah</button>
+      <button class="btn sm danger" data-a="rmsv" style="margin-left:auto">Hapus layanan</button>
+    </div>`;
+}
+
+$('#editor').addEventListener('input', e => {
+  const t = e.target, s = D.services[cur];
+  if (t.dataset.f) {
+    s[t.dataset.f] = t.dataset.f === 'requirements' ? t.value.split('\n').map(x => x.trim()).filter(Boolean) : t.value;
+    if (t.dataset.f === 'title') renderList();
+  } else if (t.dataset.k) s.steps[+t.dataset.s][t.dataset.k] = t.value;
+  mark();
+});
+document.addEventListener('input', e => { if (e.target.dataset.site) { D.site[e.target.dataset.site] = e.target.value; mark(); } });
+
+$('#list').onclick = e => { const b = e.target.closest('button'); if (b) { cur = +b.dataset.i; renderList(); renderEditor(); } };
+$('#add').onclick = () => {
+  const title = prompt('Judul layanan baru:'); if (!title) return;
+  let id = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'layanan', n = id, k = 2;
+  while (D.services.some(x => x.id === n)) n = id + '-' + k++;
+  D.services.push({ id: n, title, summary: '', requirements: [], steps: [], formUrl: '', notes: '' });
+  cur = D.services.length - 1; mark(); renderList(); renderEditor();
+};
+$('#editor').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const s = D.services[cur], i = +b.dataset.i, a = b.dataset.a, sw = (arr, x, y) => { if (arr[y]) [arr[x], arr[y]] = [arr[y], arr[x]]; };
+  s.steps ||= [];
+  if (a === 'addstep') s.steps.push({ title: '', desc: '' });
+  else if (a === 'rmstep') s.steps.splice(i, 1);
+  else if (a === 'up') sw(s.steps, i, i - 1);
+  else if (a === 'down') sw(s.steps, i, i + 1);
+  else if (a === 'svup' && cur > 0) { sw(D.services, cur, cur - 1); cur--; }
+  else if (a === 'svdown' && cur < D.services.length - 1) { sw(D.services, cur, cur + 1); cur++; }
+  else if (a === 'rmsv') {
+    if (!confirm(`Hapus layanan “${s.title}”? Perubahan baru berlaku setelah disimpan.`)) return;
+    D.services.splice(cur, 1); cur = Math.max(0, cur - 1);
+  }
+  mark(); renderList(); renderEditor();
+});
+</script>
+</body>
+</html>

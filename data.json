@@ -1,0 +1,70 @@
+{
+  "site": {
+    "title": "Portal Layanan Kepegawaian",
+    "subtitle": "Informasi syarat, alur, dan formulir pengajuan layanan kepegawaian untuk pegawai di lingkungan instansi.",
+    "contact": "Bagian Kepegawaian · kepegawaian@instansi.go.id"
+  },
+  "services": [
+    {
+      "id": "kenaikan-pangkat",
+      "title": "Kenaikan Pangkat",
+      "summary": "Kenaikan pangkat reguler bagi pegawai yang telah memenuhi masa kerja dan penilaian kinerja.",
+      "requirements": [
+        "Telah minimal 4 tahun dalam pangkat terakhir",
+        "Penilaian kinerja (SKP) bernilai baik dalam 2 tahun terakhir",
+        "Tidak sedang menjalani hukuman disiplin sedang atau berat",
+        "Fotokopi SK pangkat terakhir",
+        "Fotokopi SKP 2 tahun terakhir",
+        "Fotokopi ijazah terakhir yang telah dilegalisir (jika ada perubahan pendidikan)"
+      ],
+      "steps": [
+        { "title": "Siapkan berkas", "desc": "Kumpulkan seluruh dokumen persyaratan dalam format PDF." },
+        { "title": "Isi formulir pengajuan", "desc": "Isi Google Form dan unggah berkas yang diminta." },
+        { "title": "Verifikasi unit kepegawaian", "desc": "Petugas memeriksa kelengkapan dan keabsahan berkas." },
+        { "title": "Penetapan dan penerbitan SK", "desc": "Pengajuan yang lolos diproses menjadi SK kenaikan pangkat." },
+        { "title": "Pengambilan SK", "desc": "SK diserahkan melalui atasan langsung atau diambil di Bagian Kepegawaian." }
+      ],
+      "formUrl": "https://forms.gle/GANTI-DENGAN-LINK-FORM",
+      "notes": "Contoh isi. Sesuaikan dengan peraturan dan kebijakan instansi yang berlaku.\nPengajuan dibuka pada periode yang ditetapkan Bagian Kepegawaian."
+    },
+    {
+      "id": "pensiun",
+      "title": "Pensiun",
+      "summary": "Pengajuan pensiun karena mencapai batas usia pensiun (BUP), atas permintaan sendiri, atau sebab lain.",
+      "requirements": [
+        "Surat permohonan pensiun",
+        "Fotokopi SK CPNS dan SK pangkat terakhir",
+        "Fotokopi KTP, Kartu Keluarga, dan NPWP",
+        "Akta nikah dan akta kelahiran anak (jika ada)",
+        "Pas foto terbaru sesuai ketentuan",
+        "Daftar riwayat hidup"
+      ],
+      "steps": [
+        { "title": "Ajukan 1 tahun sebelum BUP", "desc": "Kepegawaian menginformasikan daftar calon pensiun secara berkala." },
+        { "title": "Lengkapi berkas", "desc": "Siapkan seluruh dokumen persyaratan dalam format PDF." },
+        { "title": "Isi formulir pengajuan", "desc": "Isi Google Form dan unggah berkas." },
+        { "title": "Verifikasi dan usul pensiun", "desc": "Berkas diverifikasi lalu diusulkan ke instansi pengelola pensiun." },
+        { "title": "Terbit SK pensiun", "desc": "SK pensiun diterbitkan dan diserahkan kepada pegawai." }
+      ],
+      "formUrl": "https://forms.gle/GANTI-DENGAN-LINK-FORM",
+      "notes": "Contoh isi. Batas usia pensiun bergantung pada jabatan; pastikan sesuai ketentuan terbaru."
+    },
+    {
+      "id": "kenaikan-gaji-berkala",
+      "title": "Kenaikan Gaji Berkala",
+      "summary": "Penyesuaian gaji pokok secara berkala berdasarkan masa kerja.",
+      "requirements": [
+        "Telah mencapai masa kerja sesuai ketentuan (umumnya 2 tahun sejak kenaikan terakhir)",
+        "Fotokopi SK kenaikan gaji berkala terakhir",
+        "Penilaian kinerja minimal baik"
+      ],
+      "steps": [
+        { "title": "Pengecekan otomatis", "desc": "Bagian Kepegawaian memeriksa pegawai yang telah memenuhi masa kerja." },
+        { "title": "Konfirmasi berkas", "desc": "Pegawai mengisi formulir bila diminta melengkapi data." },
+        { "title": "Penerbitan SK", "desc": "SK kenaikan gaji berkala diterbitkan." }
+      ],
+      "formUrl": "https://forms.gle/GANTI-DENGAN-LINK-FORM",
+      "notes": ""
+    }
+  ]
+}
